@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate Management</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f7f9; margin: 0; padding: 2rem; display: flex; justify-content: center; align-items: flex-start; }
+        .container { background-color: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 600px; }
+        h1, h2 { color: #333; text-align: center; }
+        .form-section { display: none; }
+        .form-section.active { display: block; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.5rem; color: #555; font-weight: 600; }
+        input, textarea, select { width: 100%; padding: 0.75rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 1rem; }
+        textarea { resize: vertical; min-height: 80px; }
+        button { background-color: #007bff; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 4px; font-size: 1rem; cursor: pointer; width: 100%; margin-top: 1rem; }
+        button:hover { background-color: #0056b3; }
+        .nav { text-align: center; margin-bottom: 2rem; border-bottom: 1px solid #eee; padding-bottom: 1rem; }
+        .nav-button { background: none; border: 1px solid #007bff; color: #007bff; padding: 0.5rem 1rem; cursor: pointer; margin: 0 5px; border-radius: 4px; }
+        .nav-button.active { background-color: #007bff; color: white; }
+        .message { padding: 1rem; margin-top: 1rem; border-radius: 4px; text-align: center; }
+        .message.success { background-color: #d4edda; color: #155724; }
+        .message.error { background-color: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Candidate Management System</h1>
+        
+        <div class="nav">
+            <button class="nav-button active" onclick="showSection('registration')">1. Register</button>
+            <button class="nav-button" onclick="showSection('profile')">2. Create Profile</button>
+            <button class="nav-button" onclick="showSection('resume')">3. Upload Resume</button>
+        </div>
+
+        <div id="message-area"></div>
+
+        <div id="registration" class="form-section active">
+            <h2>Candidate Registration</h2>
+            <form id="registration-form">
+                <div class="form-group">
+                    <label for="reg-email">Email</label>
+                    <input type="email" id="reg-email" name="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Password</label>
+                    <input type="password" id="reg-password" name="password" required>
+                </div>
+                <button type="submit">Register</button>
+            </form>
+        </div>
+
+        <div id="profile" class="form-section">
+            <h2>Candidate Profile</h2>
+            <form id="profile-form">
+                <input type="hidden" id="candidate-id-profile" name="candidate_id">
+                <div class="form-group">
+                    <label for="full-name">Full Name</label>
+                    <input type="text" id="full-name" name="full_name" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone-number">Phone Number</label>
+                    <input type="tel" id="phone-number" name="phone_number">
+                </div>
+                <div class="form-group">
+                    <label for="dob">Date of Birth</label>
+                    <input type="date" id="dob" name="dob">
+                </div>
+                 <div class="form-group">
+                    <label for="location">Location (City/State)</label>
+                    <input type="text" id="location" name="location">
+                </div>
+                <div class="form-group">
+                    <label for="education">Education</label>
+                    <textarea id="education" name="education"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="experience">Work Experience</label>
+                    <textarea id="experience" name="experience"></textarea>
+                </div>
+                 <div class="form-group">
+                    <label for="skills">Skills (comma-separated)</label>
+                    <input type="text" id="skills" name="skills">
+                </div>
+                <button type="submit">Save Profile</button>
+            </form>
+        </div>
+
+        <div id="resume" class="form-section">
+            <h2>Upload Resume</h2>
+            <form id="resume-form" enctype="multipart/form-data">
+                 <input type="hidden" id="candidate-id-resume" name="candidate_id">
+                <div class="form-group">
+                    <label for="resume-file">Select Resume (PDF, DOCX)</label>
+                    <input type="file" id="resume-file" name="resume" accept=".pdf,.doc,.docx" required>
+                </div>
+                <button type="submit">Upload</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+        let currentCandidateId = null;
+
+        const registrationForm = document.getElementById('registration-form');
+        const profileForm = document.getElementById('profile-form');
+        const resumeForm = document.getElementById('resume-form');
+        const messageArea = document.getElementById('message-area');
+
+        // --- Navigation ---
+        function showSection(sectionId) {
+            document.querySelectorAll('.form-section').forEach(section => section.classList.remove('active'));
+            document.querySelectorAll('.nav-button').forEach(button => button.classList.remove('active'));
+            
+            document.getElementById(sectionId).classList.add('active');
+            document.querySelector(`.nav-button[onclick="showSection('${sectionId}')"]`).classList.add('active');
+        }
+
+        // --- Display Messages ---
+        function showMessage(message, type) {
+            messageArea.innerHTML = `<div class="message ${type}">${message}</div>`;
+        }
+
+        // --- Form Submissions ---
+
+        // Registration
+        registrationForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(registrationForm);
+            const data = Object.fromEntries(formData.entries());
+
+            try {
+                const response = await fetch(`${API_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.message);
+                }
+
+                showMessage(result.message, 'success');
+                currentCandidateId = result.candidate_id; // Store candidate ID for subsequent steps
+                
+                // Prefill hidden ID fields in other forms
+                document.getElementById('candidate-id-profile').value = currentCandidateId;
+                document.getElementById('candidate-id-resume').value = currentCandidateId;
+                
+                registrationForm.reset();
+                setTimeout(() => showSection('profile'), 1000); // Move to next step
+            } catch (error) {
+                showMessage(`Registration failed: ${error.message}`, 'error');
+            }
+        });
+
+        // Profile
+        profileForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentCandidateId) {
+                showMessage('Please register first.', 'error');
+                return;
+            }
+
+            const formData = new FormData(profileForm);
+            const data = Object.fromEntries(formData.entries());
+
+            try {
+                const response = await fetch(`${API_URL}/profile`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showMessage(result.message, 'success');
+                setTimeout(() => showSection('resume'), 1000); // Move to next step
+            } catch (error) {
+                showMessage(`Profile update failed: ${error.message}`, 'error');
+            }
+        });
+
+        // Resume Upload
+        resumeForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentCandidateId) {
+                showMessage('Please register first.', 'error');
+                return;
+            }
+            
+            const formData = new FormData(resumeForm);
+            // The candidate_id is already in the form's hidden input
+            
+            try {
+                const response = await fetch(`${API_URL}/resume`, {
+                    method: 'POST',
+                    body: formData // Note: No 'Content-Type' header for multipart/form-data
+                });
+
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+                
+                showMessage(result.message, 'success');
+                resumeForm.reset();
+            } catch (error) {
+                showMessage(`Resume upload failed: ${error.message}`, 'error');
+            }
+        });
+    </script>
+
+</body>
+</html>
